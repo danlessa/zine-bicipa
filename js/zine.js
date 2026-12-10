@@ -136,6 +136,64 @@ const Zine = (() => {
     return `${s.trimEnd()}..`;
   }
 
+  // True if the current font has a glyph for every character of `str`.
+  // Aileron only covers Latin-1: names like "Łukasz", "Jiří" or "Алексей"
+  // would print with letters missing, or not at all.
+  function fontCovers(doc, str) {
+    const m = doc.getFont().metadata;
+    if (!m?.characterToGlyph) return true;
+    for (const ch of str) if (!m.characterToGlyph(ch.codePointAt(0))) return false;
+    return true;
+  }
+
+  // `str` as an image drawn by the browser, whose fonts cover every script:
+  // bold, `size` pt, at most `maxW` pt wide, black on white. For text the
+  // PDF font can't show. Returns {up, r180, w, h, baseline}, sizes in pt.
+  const textImages = new Map();
+  function textImage(str, size, maxW) {
+    const key = `${str}|${size}|${maxW}`;
+    if (textImages.has(key)) return textImages.get(key);
+    const scale = 8; // px per pt, sharp enough for print
+    const font = `bold ${size * scale}px "Helvetica Neue", Arial, system-ui, sans-serif`;
+    const canvas = document.createElement('canvas');
+    let g = canvas.getContext('2d');
+    g.font = font;
+    const fits = (s) => g.measureText(s).width <= maxW * scale;
+    let text = str;
+    if (!fits(text)) {
+      const chars = Array.from(str);
+      while (chars.length > 1 && !fits(`${chars.join('').trimEnd()}..`)) chars.pop();
+      text = `${chars.join('').trimEnd()}..`;
+    }
+    const baseline = size * 1.1;
+    const w = Math.ceil(g.measureText(text).width) + 2;
+    const h = Math.ceil(size * 1.45 * scale);
+    canvas.width = w; // resets the context
+    canvas.height = h;
+    g = canvas.getContext('2d');
+    g.fillStyle = '#fff';
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = '#000';
+    g.font = font;
+    g.fillText(text, 1, baseline * scale);
+    const turned = document.createElement('canvas');
+    turned.width = w;
+    turned.height = h;
+    const t = turned.getContext('2d');
+    t.translate(w, h);
+    t.rotate(Math.PI);
+    t.drawImage(canvas, 0, 0);
+    const img = {
+      up: canvas.toDataURL('image/jpeg', 0.92),
+      r180: turned.toDataURL('image/jpeg', 0.92),
+      w: w / scale,
+      h: h / scale,
+      baseline,
+    };
+    textImages.set(key, img);
+    return img;
+  }
+
   function drawGuides(doc) {
     doc.setDrawColor(...COLOR.guide);
     doc.setLineWidth(0.75);
@@ -318,7 +376,14 @@ const Zine = (() => {
     const capSize = imgW < 70 ? 6 : 7;
     setFont(doc, 'Aileron', 'bold', capSize);
     const credit = image && sp.photo?.author ? `@${sp.photo.author}` : 'sem foto';
-    p.text(truncate(doc, credit, imgW), x, y + imgH + capSize + 1.5);
+    const capY = y + imgH + capSize + 1.5;
+    if (fontCovers(doc, credit)) {
+      p.text(truncate(doc, credit, imgW), x, capY);
+    } else {
+      // The photo's license requires the credit: draw it as an image.
+      const t = textImage(credit, capSize, imgW);
+      p.image(t, x, capY - t.baseline, t.w, t.h, `credit-${sp.code}`);
+    }
   }
 
   function drawPhotoPage(doc, p, ctx, group) {

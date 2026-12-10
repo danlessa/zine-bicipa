@@ -85,7 +85,8 @@ const Photos = (() => {
 
   /**
    * Resolves photos for each species. Returns a Map code → photo ({url,
-   * thumb, author, license, page, candidates, index}) or null if none.
+   * thumb, author, license, page, candidates, index}) or null if none;
+   * species whose lookup failed are missing from the Map.
    */
   async function lookup(species, { onProgress = () => {} } = {}) {
     const cache = loadCache();
@@ -107,7 +108,10 @@ const Photos = (() => {
       for (const { sp, taxon } of found) cache[sp.sciName] = byTaxon.get(taxon.id) || [];
     }
     saveCache(cache);
-    return new Map(species.map((sp) => [sp.code, toPhoto(cache[sp.sciName])]));
+    // Species whose lookup failed (offline, or the phone locked and paused
+    // the page) are left out, so the next render tries them again.
+    return new Map(species.filter((sp) => sp.sciName in cache)
+      .map((sp) => [sp.code, toPhoto(cache[sp.sciName])]));
   }
 
   /**

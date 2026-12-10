@@ -297,7 +297,10 @@ const Zine = (() => {
       p.rect(x, y, imgW, imgH, 'F');
       const size = Math.min(7, imgW / 8);
       setFont(doc, 'Aileron', 'bold', size, COLOR.muted);
-      const lines = wrap(doc, sp.comName.split(/(?<=-)|\s+/), imgW - 8,
+      // Break after hyphens as well as at spaces. No regex lookbehind here:
+      // iOS Safari < 16.4 can't parse it, which would break this whole file.
+      const words = sp.comName.replace(/-/g, '- ').split(/\s+/).filter(Boolean);
+      const lines = wrap(doc, words, imgW - 8,
         (s) => doc.getTextWidth(s)).map((l) => l.replace(/- /g, '-'));
       lines.forEach((l, k) => p.text(l, x + 4, y + 4 + size * (k + 1) * 1.15));
     }

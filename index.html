@@ -22,11 +22,23 @@
       <ol class="steps">
         <li>Arraste este botão para a barra de favoritos do navegador:
           <a id="bookmarklet" class="button bookmarklet" href="#">🐦 Zine Bicipá</a>
-          <small class="muted">(se você já tinha o favorito, arraste de novo para atualizar)</small></li>
+          <small class="muted">(se você já tinha o favorito, arraste de novo para atualizar; no celular, veja abaixo)</small></li>
         <li>Abra a lista do hotspot no eBird, por exemplo
           <a href="https://ebird.org/hotspot/L19543097/bird-list" target="_blank" rel="noopener">ebird.org/hotspot/L19543097/bird-list</a>.</li>
         <li>Clique no favorito: o zine abre aqui, com as espécies vistas mais recentemente.</li>
       </ol>
+      <details class="alt" id="mobile-help">
+        <summary>No celular ou tablet (iPhone, iPad, Android)</summary>
+        <ol class="steps">
+          <li><button type="button" id="copy-bookmarklet">Copiar código do favorito</button>
+            <textarea id="bookmarklet-code" rows="3" readonly hidden aria-label="Código do favorito"></textarea></li>
+          <li>Salve esta página nos favoritos do navegador.
+            <small class="muted">iPhone/iPad: Compartilhar → Adicionar Favorito. Android: ⋮ → ☆.</small></li>
+          <li>Edite esse favorito: mude o nome para <strong>Zine Bicipá</strong> e troque o endereço (URL) pelo código copiado.
+            <small class="muted">iPhone/iPad: Favoritos → Editar → toque no favorito. Android: ⋮ → Favoritos → ⋮ ao lado dele → Editar.</small></li>
+          <li>No eBird, abra a lista do hotspot, toque na barra de endereço, digite <strong>Zine</strong> e toque no favorito <strong>Zine Bicipá</strong> que aparece nas sugestões.</li>
+        </ol>
+      </details>
       <p id="file-warning" class="warning" hidden>
         O favorito não funciona com o app aberto direto do disco (<code>file://</code>). Publique a pasta
         (ex.: GitHub Pages) ou rode <code>python3 -m http.server</code> e abra <code>http://localhost:8000</code>.

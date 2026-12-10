@@ -95,8 +95,27 @@
 
   // ── Rendering ─────────────────────────────────────────────────────────
 
+  // Asks the device not to lock the screen while we work: phones (iOS
+  // especially) pause the page when they lock, and the photo lookups take
+  // over a minute. Best effort, never waited on. Returns a release function.
+  function keepScreenOn() {
+    let done = false;
+    let lock = null;
+    try {
+      navigator.wakeLock?.request('screen').then((l) => {
+        lock = l;
+        if (done) l.release().catch(() => {});
+      }, () => {});
+    } catch { /* unsupported */ }
+    return () => {
+      done = true;
+      lock?.release().catch(() => {});
+    };
+  }
+
   async function busy(button, fn) {
     if (button) button.disabled = true;
+    const release = keepScreenOn();
     try {
       await fn();
     } catch (e) {
@@ -104,6 +123,7 @@
       setStatus(e.message || String(e), true);
     } finally {
       if (button) button.disabled = false;
+      release();
     }
   }
 
@@ -137,7 +157,8 @@
     $('download-pages').download = `zine-${slug(title)}-paginas-a7.pdf`;
     $('step-pdf').hidden = false;
     const noPhoto = species.filter((sp) => !sp.photo).length;
-    setStatus(noPhoto ? `PDF pronto (${noPhoto} espécies sem foto).` : 'PDF pronto.');
+    const retry = missingPhotos().length ? '; clique em “Gerar PDF” para tentar buscar de novo' : '';
+    setStatus(noPhoto ? `PDF pronto (${noPhoto} espécies sem foto${retry}).` : 'PDF pronto.');
   }
 
   function onSwapClick(ev) {
@@ -204,13 +225,42 @@
     $('title-preview').textContent = titleText();
   }
 
+  // Phones and tablets (iOS, Android) can't drag a link to the bookmarks:
+  // there the bookmark is made by hand, pasting this code as its address.
+  function copyBookmarklet(code) {
+    const copied = () => {
+      $('mobile-help').open = true;
+      setStatus('Código copiado. Agora crie o favorito com ele (passos “No celular ou tablet”).');
+    };
+    const byHand = () => {
+      const box = $('bookmarklet-code');
+      box.value = code;
+      box.hidden = false;
+      $('mobile-help').open = true;
+      box.focus();
+      box.setSelectionRange(0, code.length);
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch { /* unsupported */ }
+      if (ok) copied();
+      else setStatus('Não consegui copiar sozinho: selecione todo o código na caixa e copie.');
+    };
+    // Called straight from the tap: iOS only allows copying inside it.
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(code).then(copied, byHand);
+    else byHand();
+  }
+
   function setupBookmarklet() {
     const appUrl = location.origin + location.pathname;
-    $('bookmarklet').href = Bookmarklet.href(appUrl);
+    const code = Bookmarklet.href(appUrl);
+    $('bookmarklet').href = code;
+    const touch = matchMedia('(pointer: coarse)').matches;
+    if (touch && !location.hash.startsWith('#ebird=')) $('mobile-help').open = true;
     $('bookmarklet').addEventListener('click', (ev) => {
       ev.preventDefault();
-      setStatus('Arraste o botão para a barra de favoritos — ele só funciona dentro do eBird.');
+      if (touch) copyBookmarklet(code);
+      else setStatus('Arraste o botão para a barra de favoritos — ele só funciona dentro do eBird.');
     });
+    $('copy-bookmarklet').addEventListener('click', () => copyBookmarklet(code));
     // eBird pages can't navigate to file:// pages.
     $('file-warning').hidden = location.protocol !== 'file:';
   }

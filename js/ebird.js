@@ -186,13 +186,16 @@ const Ebird = (() => {
     } catch (e) {
       console.warn('taxonomia indisponível; usando nomes da página', e);
     }
+    // Lists read from the rendered page may lack scientific names: take them
+    // from the taxonomy, and drop entries nothing identifies.
     const species = payload.species.map(([code, sciName, comName, lastSeen], i) => ({
       code,
-      comName: formatName(tax.get(code)?.comName || comName),
-      sciName,
+      comName: formatName(tax.get(code)?.comName || comName || sciName),
+      sciName: tax.get(code)?.sciName || sciName,
       taxonOrder: tax.get(code)?.taxonOrder ?? i,
       lastSeen: lastSeen || null,
-    }));
+    })).filter((sp) => sp.sciName);
+    if (!species.length) throw new Error('O favorito não trouxe nenhuma espécie reconhecível.');
     return {
       locId: payload.locId,
       name: payload.name,
